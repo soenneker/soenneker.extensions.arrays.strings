@@ -55,6 +55,7 @@ public static class StringArrayExtension
         int capacity = args.Length >> 1;
         var map = new Dictionary<string, string>(capacity, StringComparer.OrdinalIgnoreCase);
 
+        var lookup = map.GetAlternateLookup<ReadOnlySpan<char>>();
         for (int i = 0; i < args.Length; i++)
         {
             string token = args[i];
@@ -67,10 +68,8 @@ public static class StringArrayExtension
             int eq = token.IndexOf('=');
             if (eq > 2)
             {
-                // Key is entire token before '=' (includes "--")
-                string key = token.Substring(0, eq);
-                string value = (eq + 1 < token.Length) ? token.Substring(eq + 1) : string.Empty;
-                map[key] = value;
+                // Repeated options reuse the original dictionary key, including its casing.
+                lookup[token.AsSpan(0, eq)] = token[(eq + 1)..];
                 continue;
             }
 

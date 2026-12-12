@@ -6,6 +6,17 @@ namespace Soenneker.Extensions.Arrays.Strings.Tests;
 public sealed class StringArrayExtensionTests : UnitTest
 {
     [Test]
+    public async System.Threading.Tasks.Task DuplicateFlagsPreserveOriginalCasingAndLastValue()
+    {
+        string[] args = ["--Key=old", "--KEY=new=value", "--empty=", "--flag"];
+        var parsed = args.ParseArguments();
+        await Assert.That(parsed.Count).IsEqualTo(3);
+        await Assert.That(parsed["--key"]).IsEqualTo("new=value");
+        await Assert.That(parsed["--empty"]).IsEqualTo("");
+        await Assert.That(parsed["--flag"]).IsEqualTo("");
+    }
+
+    [Test]
     public async System.Threading.Tasks.ValueTask ContainsAPart_CanBeCalledAsExtension(CancellationToken cancellationToken)
     {
         string[] values = ["Alpha", null!, "Beta"];
