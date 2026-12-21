@@ -34,4 +34,26 @@ public sealed class StringArrayExtensionTests : UnitTest
 
         await Assert.That(result).IsTrue();
     }
+
+    [Test]
+    public async System.Threading.Tasks.Task Trailing_positionals_preserve_the_last_separate_value()
+    {
+        string[] args = ["first", "--flag", "--target", "file.txt", "ignored", "also-ignored"];
+        var options = args.ParseArguments();
+        await Assert.That(options.Count).IsEqualTo(2);
+        await Assert.That(options["--flag"]).IsEqualTo("");
+        await Assert.That(options["--target"]).IsEqualTo("file.txt");
+    }
+
+    [Test]
+    public async System.Threading.Tasks.Task Consecutive_keys_keep_the_first_spelling_and_final_value()
+    {
+        string[] args = ["--Tag=1", "--tAG=2", "--TAG=a=b", "--Tag2=value", "--other", "--", "--end="];
+        var options = args.ParseArguments();
+        await Assert.That(string.Join(",", options.Keys)).IsEqualTo("--Tag,--Tag2,--other,--end");
+        await Assert.That(options["--tag"]).IsEqualTo("a=b");
+        await Assert.That(options["--tag2"]).IsEqualTo("value");
+        await Assert.That(options["--other"]).IsEqualTo("");
+        await Assert.That(options["--end"]).IsEqualTo("");
+    }
 }

@@ -53,51 +53,65 @@ public static class StringArrayExtension
             throw new ArgumentNullException(nameof(args));
 
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
         var lookup = map.GetAlternateLookup<ReadOnlySpan<char>>();
-        for (int i = 0; i < args.Length; i++)
+        int end = args.Length;
+        for (int i = 0; i < end; i++)
         {
             string token = args[i];
-
-            // Fast "--" check
-            if (token.Length < 3 || token[0] != '-' || token[1] != '-')
+            if (!IsOption(token))
                 continue;
 
-            // Ignore positional arguments when estimating the number of options.
-            if (map.Count == 0)
-                map.EnsureCapacity((args.Length - i) >> 1);
-
-            // --key=value
             int eq = token.IndexOf('=');
             if (eq > 2)
             {
-                // Repeated options reuse the original dictionary key, including its casing.
-                lookup[token.AsSpan(0, eq)] = token[(eq + 1)..];
-                continue;
+                // Preserve the original key spelling while skipping superseded values.
+                ReadOnlySpan<char> key = token.AsSpan(0, eq);
+                while (i + 1 < end && SameKey(args[i + 1], key))
+                    i++;
             }
 
-            // --key value
-            if (i + 1 < args.Length)
+            if (map.Count == 0 && end - i > 3)
             {
-                string next = args[i + 1];
+                // A trailing positional token can be consumed as a value, but never starts an option.
+                while (end > i + 1 && !IsOption(args[end - 1]))
+                    end--;
 
-                // If next token is another flag, treat as empty value
-                if (next.Length >= 2 && next[0] == '-' && next[1] == '-')
-                {
-                    map[token] = string.Empty;
-                    continue;
-                }
-
-                map[token] = next;
-                i++; // consume value
+                map.EnsureCapacity(EstimateCapacity(args.AsSpan(i, end - i)));
             }
+
+            if (eq > 2)
+                lookup[token.AsSpan(0, eq)] = args[i][(eq + 1)..];
+            else if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                map[token] = args[++i];
             else
-            {
-                // Trailing flag with no value
                 map[token] = string.Empty;
-            }
         }
 
         return map;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool SameKey(string token, ReadOnlySpan<char> key) =>
+        token.Length > key.Length && token[key.Length] == '=' &&
+        (token[key.Length - 1] | 0x20) == (key[^1] | 0x20) && token.AsSpan(0, key.Length).Equals(key, StringComparison.OrdinalIgnoreCase);
+
+    private static int EstimateCapacity(ReadOnlySpan<string> tokens)
+    {
+        if (tokens.Length <= 3 || !IsOption(tokens[1]))
+            return (tokens.Length + 1) / 2;
+
+        // Consecutive flags use a token each. A mix of flags and pairs needs a count.
+        if (IsOption(tokens[2]))
+            return tokens.Length;
+
+        int count = 2;
+        for (int i = 3; i < tokens.Length; i++)
+        {
+            if (IsOption(tokens[i]))
+                count++;
+        }
+        return count;
+    }
+
+    private static bool IsOption(string token) => token.Length >= 3 && token.StartsWith("--", StringComparison.Ordinal);
 }
