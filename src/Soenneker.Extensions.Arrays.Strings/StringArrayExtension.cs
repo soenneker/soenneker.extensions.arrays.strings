@@ -52,8 +52,7 @@ public static class StringArrayExtension
         if (args is null)
             throw new ArgumentNullException(nameof(args));
 
-        int capacity = args.Length >> 1;
-        var map = new Dictionary<string, string>(capacity, StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         var lookup = map.GetAlternateLookup<ReadOnlySpan<char>>();
         for (int i = 0; i < args.Length; i++)
@@ -63,6 +62,10 @@ public static class StringArrayExtension
             // Fast "--" check
             if (token.Length < 3 || token[0] != '-' || token[1] != '-')
                 continue;
+
+            // Ignore positional arguments when estimating the number of options.
+            if (map.Count == 0)
+                map.EnsureCapacity((args.Length - i) >> 1);
 
             // --key=value
             int eq = token.IndexOf('=');

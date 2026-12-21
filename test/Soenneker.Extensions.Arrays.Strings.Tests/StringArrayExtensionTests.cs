@@ -6,6 +6,15 @@ namespace Soenneker.Extensions.Arrays.Strings.Tests;
 public sealed class StringArrayExtensionTests : UnitTest
 {
     [Test]
+    public async System.Threading.Tasks.Task PositionalArgumentsDoNotReserveOptionStorage()
+    {
+        string[] args = ["input", "-", "--", "file"];
+        var options = args.ParseArguments();
+        await Assert.That(options.Count).IsEqualTo(0);
+        await Assert.That(options.EnsureCapacity(0)).IsEqualTo(0);
+    }
+
+    [Test]
     public async System.Threading.Tasks.Task DuplicateFlagsPreserveOriginalCasingAndLastValue()
     {
         string[] args = ["--Key=old", "--KEY=new=value", "--empty=", "--flag"];
